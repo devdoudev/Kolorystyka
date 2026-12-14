@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ЦЕХ</title>
+<meta name="claude:search" content="Мобільна програма ЦЕХ: задачі для автосервісу кузовного ремонту. Керівник створює картки авто з номером, терміном, нотаткою і фото, додає роботи (рихтування, підготовка і фарбування, збірка і розбірка, підбір фарби) і призначає виконавців. Майстри бачать лише свої задачі й міняють статус. Схожа на простий таск-трекер або канбан для цеху.">
+<meta name="theme-color" content="#1a1a19">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#121211);--card:light-dark(#fff,#1e1e1c);--ink:light-dark(#141413,#f1f1ee);--mute:light-dark(#62625d,#a3a39c);--line:light-dark(#dcdcd6,#34342f);--con:light-dark(#d8d8d4,#2a2a27);--y:#ffe600;--blk:#1a1a19;--red:light-dark(#c4161c,#ff6b6b);--ok:light-dark(#1d7a3a,#5fd68a);--work:light-dark(#9a6a00,#ffd24a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+header{background:var(--blk);color:#fff;position:sticky;top:0;z-index:5;padding:calc(10px + env(safe-area-inset-top)) 0 0}
+header .row{display:flex;align-items:center;gap:8px;min-height:52px}
+header h1{flex:1;font-size:24px;line-height:1.05;margin:0;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .who{font-size:13px;opacity:.7;font-weight:500}
+.ib{width:44px;height:44px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;flex:none;position:relative}
+.ib svg{width:22px;height:22px}
+.tabs{display:flex;gap:4px;margin-top:8px}
+.tabs button{flex:1;border:0;background:transparent;color:#fff;opacity:.65;padding:10px 4px 12px;font-weight:700;border-bottom:4px solid transparent;position:relative}
+.tabs button.on{opacity:1;border-color:var(--y)}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--y);color:var(--blk);font-size:12px;font-weight:800;margin-left:6px}
+.ib .badge{position:absolute;top:-4px;right:-4px;margin:0}
+main{padding:16px 0 120px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pri{background:var(--y);border-color:var(--y);color:var(--blk)}
+.btn.dark{background:var(--blk);border-color:var(--blk);color:#fff}
+.btn.danger{color:var(--red)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.45}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));height:56px;padding:0 22px;border-radius:16px;border:0;background:var(--y);color:var(--blk);font-weight:800;font-size:17px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:4}
+.list{display:grid;gap:10px}
+.car{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:left;width:100%}
+.car .ph{width:72px;height:72px;border-radius:10px;background:var(--con) center/cover;display:grid;place-items:center;color:var(--mute)}
+.plate{display:inline-block;font-weight:800;font-size:19px;letter-spacing:.04em;border:2px solid var(--ink);border-radius:6px;padding:0 8px;line-height:1.35;background:var(--card)}
+.meta{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.late{color:var(--red);font-weight:700}
+.bar{height:6px;border-radius:3px;background:var(--con);overflow:hidden;margin-top:8px;display:flex}
+.bar i{display:block;height:100%}
+.bar .d{background:var(--ok)}.bar .w{background:var(--work)}
+.empty{text-align:center;color:var(--mute);padding:48px 16px}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:4px}
+.hero{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.hero .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hero .top .plate{font-size:24px}
+.note{white-space:pre-wrap;background:var(--bg);border-left:4px solid var(--y);border-radius:6px;padding:10px 12px;margin-top:12px}
+.photos{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:12px;padding-bottom:4px}
+.photos button{flex:none;width:96px;height:96px;border-radius:10px;border:0;background:var(--con) center/cover;scroll-snap-align:start;padding:0}
+h2{font-size:20px;margin:22px 0 8px;display:flex;align-items:center;gap:8px}
+h2 .cnt{font-size:14px;color:var(--mute);font-weight:500;flex:1}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:12px;overflow:hidden}
+.sec>.hd{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--con)}
+.sec>.hd b{flex:1;font-size:17px}
+.sec>.hd span{font-size:13px;color:var(--mute)}
+.task{display:grid;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
+.task:first-of-type{border-top:0}
+.task .t{font-weight:700;font-size:17px}
+.task .w{font-size:14px;color:var(--mute)}
+.task.boss{grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;width:100%}
+.pill{font-size:13px;font-weight:700;border-radius:20px;padding:4px 10px;white-space:nowrap;border:1px solid currentColor}
+.s-todo{color:var(--mute)}.s-doing{color:var(--work)}.s-done{color:var(--ok)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;min-height:46px;font-weight:700;font-size:14px;border-left:1px solid var(--line);padding:0 4px}
+.seg button:first-child{border-left:0}
+.seg button.on.s-todo{background:var(--con);color:var(--ink)}
+.seg button.on.s-doing{background:var(--y);color:var(--blk)}
+.seg button.on.s-done{background:var(--ok);color:#fff}
+.add{display:flex;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line)}
+label.f{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+input.i,textarea.i,select.i{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:16px}
+textarea.i{min-height:90px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button,.chips label{border:1px solid var(--line);background:var(--card);border-radius:22px;min-height:42px;padding:0 14px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.chips .on,.chips label:has(input:checked){background:var(--blk);color:#fff;border-color:var(--blk)}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.login{min-height:100vh;display:grid;align-content:center;padding-block:24px}
+.login .mark{background:var(--blk);color:#fff;border-radius:18px;padding:22px 20px;margin-bottom:20px}
+.login .mark h1{margin:0;font-size:40px;line-height:1.05;font-weight:800}
+.login .mark p{margin:6px 0 0;opacity:.75}
+.login .mark .y{display:inline-block;width:40px;height:8px;background:var(--y);border-radius:4px;margin-bottom:14px}
+.demo{background:var(--y);color:var(--blk);font-size:13px;font-weight:600;padding:6px 12px;border-radius:8px;margin-top:10px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.sheet h3{margin:0;font-size:22px;flex:1}
+.sheet .hd{display:flex;align-items:center;gap:8px}
+.sheet .x{width:44px;height:44px;border:0;background:var(--con);border-radius:10px;font-size:22px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.acts .btn{flex:1}
+.viewer{position:fixed;inset:0;background:#000;z-index:30;display:grid;place-items:center}
+.viewer img{max-width:100%;max-height:100%}
+.viewer button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:12px;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:24px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));background:var(--blk);color:#fff;padding:12px 16px;border-radius:12px;z-index:40;max-width:92vw;box-shadow:0 6px 20px rgba(0,0,0,.3);border-left:6px solid var(--y)}
+.ev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;width:100%}
+.ev.new{border-color:var(--ink);box-shadow:inset 5px 0 0 var(--y)}
+.ev small{color:var(--mute);grid-column:1/-1}
+.wk{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.wk small{display:block;color:var(--mute)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumbs div{position:relative;width:80px;height:80px;border-radius:10px;background:var(--con) center/cover}
+.thumbs div button{position:absolute;top:-6px;right:-6px;width:28px;height:28px;border-radius:14px;border:0;background:var(--blk);color:#fff}
+.row2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.sw{width:52px;height:30px;border-radius:15px;border:0;background:var(--con);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:12px;background:#fff;transition:left .15s}
+.sw.on{background:var(--ok)}.sw.on::after{left:25px}
+.hint{font-size:14px;color:var(--mute)}
+.back{border:0;background:none;padding:8px 0;color:var(--mute);font-weight:700;min-height:44px}
+@media(prefers-reduced-motion:reduce){.sw::after{transition:none}}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<div id="app"><div class="wrap login"><div class="login mark"><h1>ЦЕХ</h1><p>Завантаження…</p></div></div></div>
+<script type="module">
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>crypto.randomUUID?crypto.randomUUID():'id'+Date.now().toString(36)+Math.random().toString(36).slice(2);
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const CFG=Object.assign({SUPABASE_URL:'',SUPABASE_KEY:'',BOSS_CODE:''},window.ZAD_CONFIG||{},LS.get('zad-server',{}));
+
+const ROLES=['маляр','рихтувальник','колорист','арматурщик','керівник'];
+const BOSS='керівник';
+const KINDS=[
+  {id:'rih',name:'Рихтування',role:'рихтувальник'},
+  {id:'paint',name:'Підготовка / фарбування',role:'маляр'},
+  {id:'asm',name:'Збірка / розбірка',role:'арматурщик'},
+  {id:'color',name:'Підбір фарби',role:'колорист'}];
+const ST={todo:'Не виконано',doing:'В роботі',done:'Виконано'};
+const PARTS=['Капот','Дах','Бампер передній','Бампер задній','Крило переднє ліве','Крило переднє праве','Крило заднє ліве','Крило заднє праве','Двері передні ліві','Двері передні праві','Двері задні ліві','Двері задні праві','Кришка багажника','Поріг лівий','Поріг правий','Дзеркало ліве','Дзеркало праве','Стійка ліва','Стійка права'];
+const ICON={
+ bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg>',
+ gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+ back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>',
+ edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+ car:'<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 16H3v-4l2-5h14l2 5v4h-2"/><circle cx="7.5" cy="16.5" r="2"/><circle cx="16.5" cy="16.5" r="2"/><path d="M9.5 16.5h5M4 12h16"/></svg>'};
+
+/* ---------- сховище: демо (на телефоні) або Supabase ---------- */
+function demoStore(){
+  const KEY='zad-demo';
+  const load=()=>LS.get(KEY,{workers:[],cars:[],tasks:[],events:[]});
+  let subs=[];const bc='BroadcastChannel' in window?new BroadcastChannel('zad'):null;
+  const emit=(table,type,row)=>{subs.forEach(f=>f(table,type,row));bc&&bc.postMessage({table,type,row})};
+  bc&&(bc.onmessage=e=>subs.forEach(f=>f(e.data.table,e.data.type,e.data.row)));
+  const save=d=>{try{localStorage.setItem(KEY,JSON.stringify(d));return true}catch{toast('Пам’ять телефона заповнена: забагато фото в демо-режимі');return false}};
+  return{
+    demo:true,
+    async all(){return load()},
+    async insert(t,row){const d=load();row={id:uid(),created_at:new Date().toISOString(),...row};d[t].push(row);if(t==='events')d.events=d.events.slice(-200);save(d);emit(t,'INSERT',row);return row},
+    async insertMany(t,rows){const out=[];for(const r of rows)out.push(await this.insert(t,r));return out},
+    async update(t,id,patch){const d=load();const r=d[t].find(x=>x.id===id);if(!r)return;Object.assign(r,patch);save(d);emit(t,'UPDATE',r);return r},
+    async remove(t,id){const d=load();d[t]=d[t].filter(x=>x.id!==id);if(t==='cars')d.tasks=d.tasks.filter(x=>x.car_id!==id);if(t==='workers')d.tasks.forEach(x=>{if(x.worker_id===id)x.worker_id=null});save(d);emit(t,'DELETE',{id})},
+    async upload(blob){const small=await shrink(blob,900,.7);return await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(small)})},
+    subscribe(f){subs.push(f)}};
+}
+async function supaStore(){
+  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm');
+  const sb=createClient(CFG.SUPABASE_URL,CFG.SUPABASE_KEY);
+  const chk=({data,error})=>{if(error)throw error;return data};
+  return{
+    demo:false,
+    async all(){
+      const [workers,cars,tasks,events]=await Promise.all([
+        sb.from('workers').select('*').then(chk),sb.from('cars').select('*').then(chk),sb.from('tasks').select('*').then(chk),
+        sb.from('events').select('*').order('created_at',{ascending:false}).limit(200).then(chk)]);
+      return{workers,cars,tasks,events:events.reverse()}},
+    async insert(t,row){return chk(await sb.from(t).insert(row).select().single())},
+    async insertMany(t,rows){return chk(await sb.from(t).insert(rows).select())},
+    async update(t,id,patch){return chk(await sb.from(t).update(patch).eq('id',id).select().single())},
+    async remove(t,id){chk(await sb.from(t).delete().eq('id',id))},
+    async upload(blob){const small=await shrink(blob,1600,.8);const name=Date.now()+'-'+Math.random().toString(36).slice(2)+'.jpg';
+      chk(await sb.storage.from('photos').upload(name,small,{contentType:'image/jpeg'}));return sb.storage.from('photos').getPublicUrl(name).data.publicUrl},
+    subscribe(f){sb.channel('zad-all').on('postgres_changes',{event:'*',schema:'public'},p=>f(p.table,p.eventType,p.new&&p.new.id?p.new:p.old)).subscribe()}};
+}
+async function shrink(file,max,q){
+  try{const img=await createImageBitmap(file);const k=Math.min(1,max/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',q))}catch{return file}}
+
+/* ---------- стан ---------- */
+let db,D={workers:[],cars:[],tasks:[],events:[]};
+let me=LS.get('zad-me',null);
+let view={tab:'cars',car:null};
+let notifOn=LS.get('zad-notif',true);
+const isBoss=()=>me&&me.role===BOSS;
+const W=id=>D.workers.find(w=>w.id===id);
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const parseD=s=>{if(!s)return null;const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+function deadline(s){const d=parseD(s);if(!d)return'';const n=Math.round((d-today())/864e5);
+  const t=d.toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit'});
+  if(n<0)return`<span class="late">до ${t} · прострочено ${-n} дн.</span>`;
+  if(n===0)return`<span class="late">до ${t} · сьогодні</span>`;
+  if(n===1)return`<span class="late">до ${t} · завтра</span>`;
+  return`до ${t} · ще ${n} дн.`}
+const ago=s=>{const m=Math.round((Date.now()-new Date(s))/6e4);if(m<1)return'щойно';if(m<60)return m+' хв тому';const h=Math.round(m/60);if(h<24)return h+' год тому';return new Date(s).toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit'})+' '+new Date(s).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})};
+
+async function reload(){try{D=await db.all();if(me&&!W(me.id)){logout();return}render()}catch(e){console.error(e);toast('Немає зв’язку з сервером')}}
+let rt;const soon=()=>{clearTimeout(rt);rt=setTimeout(reload,250)};
+
+/* ---------- сповіщення ---------- */
+let tt;function toast(m){let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';document.body.append(el)}el.textContent=m;clearTimeout(tt);tt=setTimeout(()=>el.remove(),3500)}
+async function notify(title,body){
+  toast(title+': '+body);
+  if(!notifOn||!('Notification' in window)||Notification.permission!=='granted')return;
+  try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r){r.showNotification(title,{body,icon:'icon-192.png',tag:'zad'});return}new Notification(title,{body,icon:'icon-192.png'})}catch{}}
+function onChange(table,type,row){
+  if(table==='events'&&type==='INSERT'&&isBoss()&&row.worker_id!==me.id&&notifOn){
+    notify(row.plate||'Авто',`${row.worker_name||'Виконавець'}: «${row.title}» → ${ST[row.status]}`)}
+  soon()}
+const unread=()=>{if(!isBoss())return 0;const s=LS.get('zad-seen','');return D.events.filter(e=>e.created_at>s&&e.worker_id!==me.id).length};
+
+/* ---------- екрани ---------- */
+const app=$('#app');
+function render(){
+  if(!me)return renderLogin();
+  if(view.car&&!D.cars.find(c=>c.id===view.car))view.car=null;
+  let prevSeen=null;if(isBoss()&&!view.car&&view.tab==='events'){prevSeen=LS.get('zad-seen','');LS.set('zad-seen',new Date().toISOString())}
+  const u=unread();
+  const head=view.car?`<button class="ib" data-a="back" aria-label="Назад">${ICON.back}</button>`:'';
+  const title=view.car?esc(D.cars.find(c=>c.id===view.car).plate):(isBoss()?'ЦЕХ':'Мої авто');
+  app.innerHTML=`<header><div class="wrap"><div class="row">${head}<div style="flex:1;min-width:0"><h1>${title}</h1><div class="who">${esc(me.name)} · ${esc(me.role)}${db.demo?' · демо':''}</div></div>
+   ${isBoss()?`<button class="ib" data-a="tab" data-t="events" aria-label="Події">${ICON.bell}${u?`<span class="badge">${u}</span>`:''}</button>`:''}
+   <button class="ib" data-a="settings" aria-label="Налаштування">${ICON.gear}</button></div>
+   ${isBoss()&&!view.car?`<nav class="tabs">${[['cars','Авто'],['workers','Виконавці'],['events','Події']].map(([k,n])=>`<button data-a="tab" data-t="${k}" class="${view.tab===k?'on':''}">${n}${k==='events'&&u?`<span class="badge">${u}</span>`:''}</button>`).join('')}</nav>`:'<div style="height:10px"></div>'}
+  </div></header><main class="wrap" id="main"></main>`;
+  const m=$('#main');
+  if(view.car)m.innerHTML=carView(view.car);
+  else if(!isBoss())m.innerHTML=workerCars();
+  else if(view.tab==='workers')m.innerHTML=workersView();
+  else if(view.tab==='events')m.innerHTML=eventsView(prevSeen);
+  else m.innerHTML=bossCars();
+}
+function carCard(c,tasks){
+  const n=tasks.length,dn=tasks.filter(t=>t.status==='done').length,wk=tasks.filter(t=>t.status==='doing').length;
+  const ph=(c.photos||[])[0];
+  return`<button class="car" data-a="open" data-id="${esc(c.id)}"><span class="ph" style="${ph?`background-image:url('${esc(ph)}')`:''}">${ph?'':ICON.car}</span>
+   <span><span class="plate">${esc(c.plate)}</span><span class="meta"><span>${deadline(c.deadline)}</span><span>${n?`${dn}/${n} виконано${wk?`, ${wk} в роботі`:''}`:'робіт ще немає'}</span></span>
+   ${n?`<span class="bar"><i class="d" style="width:${dn/n*100}%"></i><i class="w" style="width:${wk/n*100}%"></i></span>`:''}</span></button>`}
+const byDeadline=(a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999');
+function bossCars(){
+  const cars=[...D.cars].sort(byDeadline);
+  return(cars.length?`<div class="list">${cars.map(c=>carCard(c,D.tasks.filter(t=>t.car_id===c.id))).join('')}</div>`
+   :`<div class="empty"><b>Авто ще немає</b>Натисніть «Нове авто», щоб додати першу машину.</div>`)+`<button class="fab" data-a="newcar">+ Нове авто</button>`}
+function workerCars(){
+  const mine=D.tasks.filter(t=>t.worker_id===me.id);
+  const cars=D.cars.filter(c=>mine.some(t=>t.car_id===c.id)).sort(byDeadline);
+  const open=cars.filter(c=>mine.some(t=>t.car_id===c.id&&t.status!=='done')),fin=cars.filter(c=>!open.includes(c));
+  if(!cars.length)return`<div class="empty"><b>Задач поки немає</b>Коли керівник призначить вам роботу, авто з’явиться тут.</div>`;
+  return`<div class="list">${open.map(c=>carCard(c,mine.filter(t=>t.car_id===c.id))).join('')}</div>`+
+   (fin.length?`<h2>Усе виконано <span class="cnt">${fin.length}</span></h2><div class="list" style="opacity:.6">${fin.map(c=>carCard(c,mine.filter(t=>t.car_id===c.id))).join('')}</div>`:'')}
+function carView(id){
+  const c=D.cars.find(x=>x.id===id);
+  const tasks=D.tasks.filter(t=>t.car_id===id&&(isBoss()||t.worker_id===me.id));
+  const hero=`<div class="hero"><div class="top"><span class="plate">${esc(c.plate)}</span><span class="meta" style="margin:0">${deadline(c.deadline)||'термін не вказано'}</span>
+    ${isBoss()?`<span style="flex:1"></span><button class="btn sm" data-a="editcar">${ICON.edit.replace('<svg','<svg width="18" height="18"')} Змінити</button>`:''}</div>
+    ${c.note?`<div class="note">${esc(c.note)}</div>`:''}
+    ${(c.photos||[]).length?`<div class="photos">${c.photos.map(p=>`<button data-a="photo" data-src="${esc(p)}" style="background-image:url('${esc(p)}')" aria-label="Фото"></button>`).join('')}</div>`:''}</div>`;
+  const kinds=isBoss()?KINDS:KINDS.filter(k=>tasks.some(t=>t.kind===k.id));
+  return hero+kinds.map(k=>{
+    const ts=tasks.filter(t=>t.kind===k.id);const dn=ts.filter(t=>t.status==='done').length;
+    return`<section class="sec"><div class="hd"><b>${k.name}</b><span>${ts.length?`${dn}/${ts.length}`:''}</span></div>
+     ${ts.map(t=>isBoss()?`<button class="task boss" data-a="edittask" data-id="${esc(t.id)}"><span><span class="t">${esc(t.title)}</span><span class="w" style="display:block">${t.worker_id&&W(t.worker_id)?esc(W(t.worker_id).name):'<span class="late">не призначено</span>'}</span></span><span class="pill s-${esc(t.status)}">${ST[t.status]||''}</span></button>`
+       :`<div class="task"><div class="t">${esc(t.title)}</div><div class="seg" role="group" aria-label="Статус">${Object.keys(ST).map(s=>`<button class="s-${s} ${t.status===s?'on':''}" data-a="status" data-id="${esc(t.id)}" data-s="${s}" aria-pressed="${t.status===s}">${ST[s]}</button>`).join('')}</div></div>`).join('')}
+     ${isBoss()?`<div class="add"><button class="btn sm" data-a="addtask" data-k="${k.id}">+ Задача</button>${k.id==='paint'?`<button class="btn sm pri" data-a="tpl" data-k="paint" data-p="Підготовка">Підготовка «елемент»</button><button class="btn sm pri" data-a="tpl" data-k="paint" data-p="Фарбування">Фарбування «елемент»</button>`:''}${k.id==='color'?`<button class="btn sm pri" data-a="quick" data-k="color">Підбір фарби</button>`:''}</div>`:''}</section>`}).join('')}
+function workersView(){
+  const ws=D.workers.filter(w=>w.role!==BOSS);
+  if(!ws.length)return`<div class="empty"><b>Виконавців ще немає</b>Майстри з’являться тут після першого входу в програму.</div>`;
+  return ROLES.filter(r=>r!==BOSS).map(r=>{const g=ws.filter(w=>w.role===r).sort((a,b)=>a.name.localeCompare(b.name));if(!g.length)return'';
+    return`<h2>${r[0].toUpperCase()+r.slice(1)} <span class="cnt">${g.length}</span></h2><div class="list">${g.map(w=>{
+      const ts=D.tasks.filter(t=>t.worker_id===w.id);const op=ts.filter(t=>t.status!=='done').length;
+      return`<div class="wk"><div><b>${esc(w.name)}</b><small>${op?`${op} відкритих задач`:'вільний'}${w.last_seen?` · був ${ago(w.last_seen)}`:''}</small></div><button class="btn sm danger" data-a="delworker" data-id="${esc(w.id)}">Видалити</button></div>`}).join('')}</div>`}).join('')}
+function eventsView(s){const ev=[...D.events].reverse().filter(e=>e.worker_id!==me.id);
+  if(!ev.length)return`<div class="empty"><b>Подій ще немає</b>Тут з’являтимуться зміни статусів робіт.</div>`;
+  return`<div class="list">${ev.map(e=>`<button class="ev ${e.created_at>s?'new':''}" data-a="open" data-id="${esc(e.car_id)}"><span><span class="plate" style="font-size:15px">${esc(e.plate)}</span> ${esc(e.title)}</span><span class="pill s-${esc(e.status)}">${ST[e.status]||''}</span><small>${esc(e.worker_name)} · ${ago(e.created_at)}</small></button>`).join('')}</div>`}
+
+/* ---------- вхід ---------- */
+function renderLogin(){
+  app.innerHTML=`<div class="wrap login"><div class="mark"><span class="y"></span><h1>ЦЕХ</h1><p>Задачі по авто для майстрів і керівника</p></div>
+  <form id="lf"><label class="f" for="nm">Ваше ім’я</label><input class="i" id="nm" autocomplete="name" required placeholder="Напр. Сергій" value="${esc(LS.get('zad-lastname',''))}">
+  <label class="f">Хто ви</label><div class="chips">${ROLES.map((r,i)=>`<label><input type="radio" name="role" value="${r}" ${i===0?'required':''}>${r[0].toUpperCase()+r.slice(1)}</label>`).join('')}</div>
+  <div id="codebox" hidden><label class="f" for="code">Код керівника</label><input class="i" id="code" inputmode="numeric" autocomplete="off"></div>
+  <div class="acts"><button class="btn pri" style="min-height:54px;font-size:18px">Увійти</button></div>
+  ${db.demo?`<div class="demo">Демо-режим: дані зберігаються лише на цьому пристрої. Щоб спробувати різні ролі, виходьте й заходьте під іншим ім’ям.</div>`:''}</form></div>`;
+  const lf=$('#lf');
+  lf.addEventListener('change',()=>{$('#codebox').hidden=!(CFG.BOSS_CODE&&lf.role.value===BOSS)});
+  lf.addEventListener('submit',async e=>{e.preventDefault();
+    const name=$('#nm').value.trim().replace(/\s+/g,' '),role=lf.role.value;if(!name||!role)return;
+    if(role===BOSS&&CFG.BOSS_CODE&&$('#code').value.trim()!==String(CFG.BOSS_CODE)){toast('Невірний код керівника');return}
+    try{D=await db.all();
+      let w=D.workers.find(x=>x.name.toLowerCase()===name.toLowerCase()&&x.role===role);
+      if(!w)w=await db.insert('workers',{name,role,last_seen:new Date().toISOString()});
+      me={id:w.id,name:w.name,role:w.role};LS.set('zad-me',me);LS.set('zad-lastname',name);
+      view={tab:'cars',car:null};await reload();touch();
+      if(role===BOSS&&notifOn)askNotif()}catch(err){console.error(err);toast('Не вдалося увійти: немає зв’язку з сервером')}})}
+function logout(){me=null;LS.set('zad-me',null);view={tab:'cars',car:null};render()}
+function touch(){if(me)db.update('workers',me.id,{last_seen:new Date().toISOString()}).catch(()=>{})}
+async function askNotif(){if('Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch{}}}
+
+/* ---------- аркуші (форми) ---------- */
+function sheet(html,onMount){
+  const o=document.createElement('div');o.className='overlay';o.innerHTML=`<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]'))o.remove()});
+  document.body.append(o);onMount&&onMount(o.firstElementChild,()=>o.remove());}
+const hd=t=>`<div class="hd"><h3>${t}</h3><button class="x" data-close aria-label="Закрити">×</button></div>`;
+function ask(text,yes,cb){sheet(`${hd('Підтвердіть')}<p>${esc(text)}</p><div class="acts"><button class="btn" data-close>Скасувати</button><button class="btn dark" id="ok">${esc(yes)}</button></div>`,(s,close)=>s.querySelector('#ok').onclick=()=>{close();cb()})}
+function workerSelect(kind,sel){
+  const k=KINDS.find(x=>x.id===kind);const ws=D.workers.filter(w=>w.role!==BOSS);
+  const first=ws.filter(w=>w.role===k.role),rest=ws.filter(w=>w.role!==k.role);
+  const o=w=>`<option value="${esc(w.id)}" ${w.id===sel?'selected':''}>${esc(w.name)} (${esc(w.role)})</option>`;
+  return`<select class="i" id="wsel"><option value="">— не призначено —</option>${first.length?`<optgroup label="${esc(k.role)}">${first.map(o).join('')}</optgroup>`:''}${rest.length?`<optgroup label="Інші">${rest.map(o).join('')}</optgroup>`:''}</select>
+  ${ws.length?'':'<div class="hint" style="margin-top:6px">Виконавців ще немає: вони з’являться після першого входу. Задачу можна створити й призначити пізніше.</div>'}`}
+
+function carForm(c){
+  let photos=[...(c?.photos||[])];
+  sheet(`${hd(c?'Змінити авто':'Нове авто')}<form id="cf">
+   <label class="f" for="pl">Номер машини</label><input class="i" id="pl" required autocapitalize="characters" placeholder="АА1234ВВ" value="${esc(c?.plate)}" style="text-transform:uppercase;font-weight:700;letter-spacing:.04em">
+   <label class="f" for="dl">Виконати до</label><input class="i" id="dl" type="date" value="${esc(c?.deadline)}">
+   <label class="f" for="nt">Нотатка для всіх виконавців</label><textarea class="i" id="nt" placeholder="Що важливо знати по машині">${esc(c?.note)}</textarea>
+   <label class="f">Фото</label><div class="thumbs" id="th"></div>
+   <label class="btn" style="margin-top:8px">+ Додати фото<input type="file" accept="image/*" multiple hidden id="pf"></label><span class="hint" id="up"></span>
+   <div class="acts">${c?'<button type="button" class="btn danger" id="del">Видалити авто</button>':''}<button class="btn pri" id="sv">Зберегти</button></div></form>`,(s,close)=>{
+    const th=s.querySelector('#th');
+    const draw=()=>th.innerHTML=photos.map((p,i)=>`<div style="background-image:url('${esc(p)}')"><button type="button" data-i="${i}" aria-label="Прибрати фото">×</button></div>`).join('');
+    draw();th.onclick=e=>{const b=e.target.closest('[data-i]');if(b){photos.splice(+b.dataset.i,1);draw()}};
+    s.querySelector('#pf').onchange=async e=>{const fs=[...e.target.files];const up=s.querySelector('#up'),sv=s.querySelector('#sv');sv.disabled=true;
+      for(let i=0;i<fs.length;i++){up.textContent=` Завантаження ${i+1} з ${fs.length}…`;try{photos.push(await db.upload(fs[i]));draw()}catch(err){console.error(err);toast('Фото не завантажилось')}}
+      up.textContent='';sv.disabled=false;e.target.value=''};
+    s.querySelector('#del')?.addEventListener('click',()=>ask(`Видалити авто ${c.plate} разом з усіма задачами?`,'Видалити',async()=>{close();await db.remove('cars',c.id);view.car=null;reload()}));
+    s.querySelector('#cf').onsubmit=async e=>{e.preventDefault();
+      const row={plate:s.querySelector('#pl').value.trim().toUpperCase(),deadline:s.querySelector('#dl').value||null,note:s.querySelector('#nt').value.trim(),photos};
+      try{if(c)await db.update('cars',c.id,row);else{const n=await db.insert('cars',{...row,created_by:me.id});view.car=n.id}close();reload()}catch(err){console.error(err);toast('Не вдалося зберегти')}}})}
+
+function taskForm(kind,t){
+  const k=KINDS.find(x=>x.id===kind);
+  sheet(`${hd(t?'Задача':'Нова задача')}<div class="hint">${esc(k.name)}</div><form id="tf">
+   <label class="f" for="tt">Що зробити</label><input class="i" id="tt" required value="${esc(t?.title)}" placeholder="Напр. Витягнути поріг лівий">
+   <label class="f" for="wsel">Виконавець</label>${workerSelect(kind,t?.worker_id)}
+   ${t?`<label class="f">Статус</label><div class="chips" id="stc">${Object.keys(ST).map(s=>`<button type="button" data-s="${s}" class="${t.status===s?'on':''}">${ST[s]}</button>`).join('')}</div>`:''}
+   <div class="acts">${t?'<button type="button" class="btn danger" id="del">Видалити</button>':''}<button class="btn pri">Зберегти</button></div></form>`,(s,close)=>{
+    let st=t?.status||'todo';
+    s.querySelector('#stc')?.addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;st=b.dataset.s;s.querySelectorAll('#stc button').forEach(x=>x.classList.toggle('on',x===b))});
+    s.querySelector('#del')?.addEventListener('click',async()=>{close();await db.remove('tasks',t.id);reload()});
+    s.querySelector('#tf').onsubmit=async e=>{e.preventDefault();const title=s.querySelector('#tt').value.trim(),worker_id=s.querySelector('#wsel').value||null;
+      try{if(t)await db.update('tasks',t.id,{title,worker_id,status:st,updated_at:new Date().toISOString(),updated_by:me.id});
+        else await db.insert('tasks',{car_id:view.car,kind,title,worker_id,status:'todo'});close();reload()}catch(err){console.error(err);toast('Не вдалося зберегти')}}})}
+
+function tplForm(prefix){
+  let picked=[];
+  sheet(`${hd(prefix+' «елемент»')}<div class="hint">Виберіть елементи: для кожного створиться окрема задача «${esc(prefix)} …».</div>
+   <div class="chips" id="pc" style="margin-top:12px">${PARTS.map(p=>`<button type="button" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+   <label class="f" for="own">Свій елемент</label><div style="display:flex;gap:8px"><input class="i" id="own" placeholder="Напр. Накладка порога"><button type="button" class="btn" id="addown">Додати</button></div>
+   <label class="f" for="wsel">Виконавець</label>${workerSelect('paint')}
+   <div class="acts"><button class="btn pri" id="go" disabled>Створити</button></div>`,(s,close)=>{
+    const go=s.querySelector('#go'),pc=s.querySelector('#pc');
+    const upd=()=>{go.disabled=!picked.length;go.textContent=picked.length?`Створити ${picked.length} ${picked.length===1?'задачу':picked.length<5?'задачі':'задач'}`:'Створити'};
+    pc.onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=b.dataset.p;
+      picked=picked.includes(p)?picked.filter(x=>x!==p):[...picked,p];b.classList.toggle('on');upd()};
+    s.querySelector('#addown').onclick=()=>{const i=s.querySelector('#own');const v=i.value.trim();if(!v)return;
+      pc.insertAdjacentHTML('beforeend',`<button type="button" class="on" data-p="${esc(v)}">${esc(v)}</button>`);picked.push(v);i.value='';upd()};
+    go.onclick=async()=>{const worker_id=s.querySelector('#wsel').value||null;
+      try{await db.insertMany('tasks',picked.map(p=>({car_id:view.car,kind:'paint',title:`${prefix} ${p.toLowerCase()}`,worker_id,status:'todo'})));close();reload()}catch(err){console.error(err);toast('Не вдалося створити')}}})}
+
+function quickColor(){
+  sheet(`${hd('Підбір фарби')}<div class="hint">Створити задачу «Підбір фарби».</div>
+   <label class="f" for="wsel">Колорист</label>${workerSelect('color')}<div class="acts"><button class="btn pri" id="go">Створити</button></div>`,(s,close)=>{
+    s.querySelector('#go').onclick=async()=>{try{await db.insert('tasks',{car_id:view.car,kind:'color',title:'Підбір фарби',worker_id:s.querySelector('#wsel').value||null,status:'todo'});close();reload()}catch(err){console.error(err);toast('Не вдалося створити')}}})}
+
+function settings(){
+  const canN='Notification' in window;
+  sheet(`${hd('Налаштування')}
+   <div class="row2"><div><b>${esc(me.name)}</b><div class="hint">${esc(me.role)}</div></div><button class="btn sm" id="lo">Вийти</button></div>
+   ${isBoss()?`<div class="row2"><div><b>Сповіщення про статуси</b><div class="hint">${canN?(Notification.permission==='denied'?'Заборонені в браузері: дозвольте в налаштуваннях телефона.':'Коли майстер міняє статус роботи.'):'Цей браузер не підтримує сповіщення. На iPhone додайте програму на початковий екран.'}</div></div><button class="sw ${notifOn?'on':''}" id="nt" role="switch" aria-checked="${notifOn}" aria-label="Сповіщення"></button></div>`:''}
+   <div class="row2"><div><b>Сервер</b><div class="hint">${db.demo?'Демо-режим: дані лише на цьому пристрої.':'Підключено до спільної бази.'}</div></div><button class="btn sm" id="srv">${db.demo?'Підключити':'Змінити'}</button></div>`,(s,close)=>{
+    s.querySelector('#lo').onclick=()=>{close();logout()};
+    s.querySelector('#nt')?.addEventListener('click',async e=>{notifOn=!notifOn;LS.set('zad-notif',notifOn);if(notifOn)await askNotif();e.currentTarget.classList.toggle('on',notifOn);e.currentTarget.setAttribute('aria-checked',notifOn)});
+    s.querySelector('#srv').onclick=()=>{close();serverForm()}})}
+function serverForm(){
+  const cur=LS.get('zad-server',{});
+  sheet(`${hd('Підключення до сервера')}<div class="hint">Адреса і ключ з Supabase (Project Settings → API). Зазвичай їх уже вписано в програму, і цей крок не потрібен.</div>
+   <label class="f" for="su">Project URL</label><input class="i" id="su" placeholder="https://….supabase.co" value="${esc(cur.SUPABASE_URL||CFG.SUPABASE_URL)}">
+   <label class="f" for="sk">Ключ anon / publishable</label><input class="i" id="sk" value="${esc(cur.SUPABASE_KEY||CFG.SUPABASE_KEY)}">
+   <div class="acts"><button class="btn" id="demo">Демо-режим</button><button class="btn pri" id="ok">Підключити</button></div>`,(s)=>{
+    s.querySelector('#demo').onclick=()=>{LS.set('zad-server',{SUPABASE_URL:'',SUPABASE_KEY:''});LS.set('zad-me',null);location.reload()};
+    s.querySelector('#ok').onclick=()=>{LS.set('zad-server',{SUPABASE_URL:s.querySelector('#su').value.trim(),SUPABASE_KEY:s.querySelector('#sk').value.trim()});LS.set('zad-me',null);location.reload()}})}
+
+/* ---------- дії ---------- */
+app.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
+  if(a==='tab'){view={tab:b.dataset.t,car:null};render();scrollTo(0,0)}
+  else if(a==='back'){view.car=null;render()}
+  else if(a==='open'){if(!D.cars.find(c=>c.id===id)){toast('Цього авто вже немає');return}view.car=id;render();scrollTo(0,0)}
+  else if(a==='newcar')carForm(null);
+  else if(a==='editcar')carForm(D.cars.find(c=>c.id===view.car));
+  else if(a==='addtask')taskForm(b.dataset.k);
+  else if(a==='edittask'){const t=D.tasks.find(x=>x.id===id);taskForm(t.kind,t)}
+  else if(a==='tpl')tplForm(b.dataset.p);
+  else if(a==='quick')quickColor();
+  else if(a==='settings')settings();
+  else if(a==='photo'){const v=document.createElement('div');v.className='viewer';v.innerHTML=`<img alt="Фото авто" src="${esc(b.dataset.src)}"><button aria-label="Закрити">×</button>`;v.onclick=()=>v.remove();document.body.append(v)}
+  else if(a==='delworker'){const w=W(id);ask(`Видалити ${w.name} зі списку? Його задачі стануть непризначеними.`,'Видалити',async()=>{await db.remove('workers',id);reload()})}
+  else if(a==='status'){const t=D.tasks.find(x=>x.id===id),s=b.dataset.s;if(!t||t.status===s)return;
+    t.status=s;render();
+    try{await db.update('tasks',id,{status:s,updated_at:new Date().toISOString(),updated_by:me.id});
+      const c=D.cars.find(x=>x.id===t.car_id);
+      await db.insert('events',{task_id:t.id,car_id:t.car_id,worker_id:me.id,worker_name:me.name,status:s,title:t.title,plate:c?.plate||''})}
+    catch(err){console.error(err);toast('Статус не збережено: перевірте інтернет');reload()}}
+});
+
+/* ---------- старт ---------- */
+(async()=>{
+  try{db=CFG.SUPABASE_URL&&CFG.SUPABASE_KEY?await supaStore():demoStore()}catch(e){console.error(e);db=demoStore();setTimeout(()=>toast('Сервер недоступний, увімкнено демо-режим'),300)}
+  db.subscribe(onChange);
+  if(me){await reload();touch();
+    if(isBoss()&&unread()&&notifOn)toast(`Нових змін: ${unread()}`)}else render();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me){reload();touch()}});
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>
