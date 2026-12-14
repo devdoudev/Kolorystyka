@@ -46,6 +46,7 @@ main{padding:16px 0 120px}
 .car .ph{width:72px;height:72px;border-radius:10px;background:var(--con) center/cover;display:grid;place-items:center;color:var(--mute)}
 .plate{display:inline-block;font-weight:800;font-size:19px;letter-spacing:.04em;border:2px solid var(--ink);border-radius:6px;padding:0 8px;line-height:1.35;background:var(--card)}
 .meta{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.mk{font-size:16px;margin-left:6px}
 .late{color:var(--red);font-weight:700}
 .bar{height:6px;border-radius:3px;background:var(--con);overflow:hidden;margin-top:8px;display:flex}
 .bar i{display:block;height:100%}
@@ -137,6 +138,7 @@ const KINDS=[
   {id:'paint',name:'Підготовка / фарбування',role:'маляр'},
   {id:'asm',name:'Збірка / розбірка',role:'арматурщик'},
   {id:'color',name:'Підбір фарби',role:'колорист'}];
+const MAKES=['Audi','BMW','Chevrolet','Citroen','Daewoo','Fiat','Ford','Honda','Hyundai','Kia','Lexus','Mazda','Mercedes-Benz','Mitsubishi','Nissan','Opel','Peugeot','Renault','Skoda','Subaru','Suzuki','Tesla','Toyota','Volkswagen','Volvo','ЗАЗ'];
 const ST={todo:'Не виконано',doing:'В роботі',done:'Виконано'};
 const PARTS=['Капот','Дах','Бампер передній','Бампер задній','Крило переднє ліве','Крило переднє праве','Крило заднє ліве','Крило заднє праве','Двері передні ліві','Двері передні праві','Двері задні ліві','Двері задні праві','Кришка багажника','Поріг лівий','Поріг правий','Дзеркало ліве','Дзеркало праве','Стійка ліва','Стійка права'];
 const ICON={
@@ -245,8 +247,9 @@ function carCard(c,tasks){
   const n=tasks.length,dn=tasks.filter(t=>t.status==='done').length,wk=tasks.filter(t=>t.status==='doing').length;
   const ph=(c.photos||[])[0];
   return`<button class="car" data-a="open" data-id="${esc(c.id)}"><span class="ph" style="${ph?`background-image:url('${esc(ph)}')`:''}">${ph?'':ICON.car}</span>
-   <span><span class="plate">${esc(c.plate)}</span><span class="meta"><span>${deadline(c.deadline)}</span><span>${n?`${dn}/${n} виконано${wk?`, ${wk} в роботі`:''}`:'робіт ще немає'}</span></span>
+   <span><span class="plate">${esc(c.plate)}</span>${carName(c)?` <b class="mk">${esc(carName(c))}</b>`:''}<span class="meta"><span>${deadline(c.deadline)}</span><span>${n?`${dn}/${n} виконано${wk?`, ${wk} в роботі`:''}`:'робіт ще немає'}</span></span>
    ${n?`<span class="bar"><i class="d" style="width:${dn/n*100}%"></i><i class="w" style="width:${wk/n*100}%"></i></span>`:''}</span></button>`}
+const carName=c=>[c.make,c.model].filter(Boolean).join(' ');
 const byDeadline=(a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999');
 function bossCars(){
   const cars=[...D.cars].sort(byDeadline);
@@ -262,7 +265,7 @@ function workerCars(){
 function carView(id){
   const c=D.cars.find(x=>x.id===id);
   const tasks=D.tasks.filter(t=>t.car_id===id&&(isBoss()||t.worker_id===me.id));
-  const hero=`<div class="hero"><div class="top"><span class="plate">${esc(c.plate)}</span><span class="meta" style="margin:0">${deadline(c.deadline)||'термін не вказано'}</span>
+  const hero=`<div class="hero"><div class="top"><span class="plate">${esc(c.plate)}</span>${carName(c)?`<b class="mk" style="font-size:19px">${esc(carName(c))}</b>`:''}<span class="meta" style="margin:0">${deadline(c.deadline)||'термін не вказано'}</span>
     ${isBoss()?`<span style="flex:1"></span><button class="btn sm" data-a="editcar">${ICON.edit.replace('<svg','<svg width="18" height="18"')} Змінити</button>`:''}</div>
     ${c.note?`<div class="note">${esc(c.note)}</div>`:''}
     ${(c.photos||[]).length?`<div class="photos">${c.photos.map(p=>`<button data-a="photo" data-src="${esc(p)}" style="background-image:url('${esc(p)}')" aria-label="Фото"></button>`).join('')}</div>`:''}</div>`;
@@ -325,6 +328,8 @@ function carForm(c){
   let photos=[...(c?.photos||[])];
   sheet(`${hd(c?'Змінити авто':'Нове авто')}<form id="cf">
    <label class="f" for="pl">Номер машини</label><input class="i" id="pl" required autocapitalize="characters" placeholder="АА1234ВВ" value="${esc(c?.plate)}" style="text-transform:uppercase;font-weight:700;letter-spacing:.04em">
+   <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px"><div><label class="f" for="mk">Марка</label><input class="i" id="mk" list="mks" placeholder="Toyota" value="${esc(c?.make)}"></div><div><label class="f" for="md">Модель</label><input class="i" id="md" placeholder="Camry" value="${esc(c?.model)}"></div></div>
+   <datalist id="mks">${MAKES.map(m=>`<option value="${m}">`).join('')}</datalist>
    <label class="f" for="dl">Виконати до</label><input class="i" id="dl" type="date" value="${esc(c?.deadline)}">
    <label class="f" for="nt">Нотатка для всіх виконавців</label><textarea class="i" id="nt" placeholder="Що важливо знати по машині">${esc(c?.note)}</textarea>
    <label class="f">Фото</label><div class="thumbs" id="th"></div>
@@ -338,7 +343,7 @@ function carForm(c){
       up.textContent='';sv.disabled=false;e.target.value=''};
     s.querySelector('#del')?.addEventListener('click',()=>ask(`Видалити авто ${c.plate} разом з усіма задачами?`,'Видалити',async()=>{close();await db.remove('cars',c.id);view.car=null;reload()}));
     s.querySelector('#cf').onsubmit=async e=>{e.preventDefault();
-      const row={plate:s.querySelector('#pl').value.trim().toUpperCase(),deadline:s.querySelector('#dl').value||null,note:s.querySelector('#nt').value.trim(),photos};
+      const row={plate:s.querySelector('#pl').value.trim().toUpperCase(),make:s.querySelector('#mk').value.trim(),model:s.querySelector('#md').value.trim(),deadline:s.querySelector('#dl').value||null,note:s.querySelector('#nt').value.trim(),photos};
       try{if(c)await db.update('cars',c.id,row);else{const n=await db.insert('cars',{...row,created_by:me.id});view.car=n.id}close();reload()}catch(err){console.error(err);toast('Не вдалося зберегти')}}})}
 
 function taskForm(kind,t){

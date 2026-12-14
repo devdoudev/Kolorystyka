@@ -50,3 +50,11 @@ alter publication supabase_realtime add table workers, cars, tasks, events;
 insert into storage.buckets (id, name, public) values ('photos','photos', true) on conflict (id) do nothing;
 create policy "app photos read" on storage.objects for select to anon using (bucket_id = 'photos');
 create policy "app photos upload" on storage.objects for insert to anon with check (bucket_id = 'photos');
+
+-- Нові проєкти Supabase не відкривають таблиці програмі автоматично: даємо доступ явно
+grant usage on schema public to anon;
+grant select, insert, update, delete on workers, cars, tasks, events to anon;
+
+-- Марка і модель
+alter table cars add column if not exists make text default '';
+alter table cars add column if not exists model text default '';
