@@ -1,0 +1,15 @@
+{
+  "name": "Колористика",
+  "short_name": "Колористика",
+  "description": "Журнал автоколориста: формули, фото, QR-коди для тест-карток",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#d4142c",
+  "theme_color": "#d4142c",
+  "lang": "uk",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
