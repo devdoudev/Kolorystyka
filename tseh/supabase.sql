@@ -58,3 +58,4 @@ grant select, insert, update, delete on workers, cars, tasks, events to anon;
 -- Марка і модель
 alter table cars add column if not exists make text default '';
 alter table cars add column if not exists model text default '';
+notify pgrst, 'reload schema';

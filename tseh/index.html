@@ -207,11 +207,12 @@ function deadline(s){const d=parseD(s);if(!d)return'';const n=Math.round((d-toda
   return`до ${t} · ще ${n} дн.`}
 const ago=s=>{const m=Math.round((Date.now()-new Date(s))/6e4);if(m<1)return'щойно';if(m<60)return m+' хв тому';const h=Math.round(m/60);if(h<24)return h+' год тому';return new Date(s).toLocaleDateString('uk-UA',{day:'2-digit',month:'2-digit'})+' '+new Date(s).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})};
 
-async function reload(){try{D=await db.all();if(me&&!W(me.id)){logout();return}render()}catch(e){console.error(e);toast('Немає зв’язку з сервером')}}
+async function reload(){try{D=await db.all();if(me&&!W(me.id)){logout();return}render()}catch(e){console.error(e);toast('Немає зв’язку з сервером: '+errText(e))}}
 let rt;const soon=()=>{clearTimeout(rt);rt=setTimeout(reload,250)};
 
 /* ---------- сповіщення ---------- */
-let tt;function toast(m){let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';document.body.append(el)}el.textContent=m;clearTimeout(tt);tt=setTimeout(()=>el.remove(),3500)}
+const errText=e=>String(e&&(e.message||e.error_description||e.details)||e||'').slice(0,160);
+let tt;function toast(m){let el=$('.toast');if(!el){el=document.createElement('div');el.className='toast';document.body.append(el)}el.textContent=m;clearTimeout(tt);tt=setTimeout(()=>el.remove(),m.length>60?8000:3500)}
 async function notify(title,body){
   toast(title+': '+body);
   if(!notifOn||!('Notification' in window)||Notification.permission!=='granted')return;
@@ -305,7 +306,7 @@ function renderLogin(){
       if(!w)w=await db.insert('workers',{name,role,last_seen:new Date().toISOString()});
       me={id:w.id,name:w.name,role:w.role};LS.set('zad-me',me);LS.set('zad-lastname',name);
       view={tab:'cars',car:null};await reload();touch();
-      if(role===BOSS&&notifOn)askNotif()}catch(err){console.error(err);toast('Не вдалося увійти: немає зв’язку з сервером')}})}
+      if(role===BOSS&&notifOn)askNotif()}catch(err){console.error(err);toast('Не вдалося увійти: '+errText(err))}})}
 function logout(){me=null;LS.set('zad-me',null);view={tab:'cars',car:null};render()}
 function touch(){if(me)db.update('workers',me.id,{last_seen:new Date().toISOString()}).catch(()=>{})}
 async function askNotif(){if('Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch{}}}
@@ -339,12 +340,15 @@ function carForm(c){
     const draw=()=>th.innerHTML=photos.map((p,i)=>`<div style="background-image:url('${esc(p)}')"><button type="button" data-i="${i}" aria-label="Прибрати фото">×</button></div>`).join('');
     draw();th.onclick=e=>{const b=e.target.closest('[data-i]');if(b){photos.splice(+b.dataset.i,1);draw()}};
     s.querySelector('#pf').onchange=async e=>{const fs=[...e.target.files];const up=s.querySelector('#up'),sv=s.querySelector('#sv');sv.disabled=true;
-      for(let i=0;i<fs.length;i++){up.textContent=` Завантаження ${i+1} з ${fs.length}…`;try{photos.push(await db.upload(fs[i]));draw()}catch(err){console.error(err);toast('Фото не завантажилось')}}
+      for(let i=0;i<fs.length;i++){up.textContent=` Завантаження ${i+1} з ${fs.length}…`;try{photos.push(await db.upload(fs[i]));draw()}catch(err){console.error(err);toast('Фото не завантажилось: '+errText(err))}}
       up.textContent='';sv.disabled=false;e.target.value=''};
     s.querySelector('#del')?.addEventListener('click',()=>ask(`Видалити авто ${c.plate} разом з усіма задачами?`,'Видалити',async()=>{close();await db.remove('cars',c.id);view.car=null;reload()}));
     s.querySelector('#cf').onsubmit=async e=>{e.preventDefault();
       const row={plate:s.querySelector('#pl').value.trim().toUpperCase(),make:s.querySelector('#mk').value.trim(),model:s.querySelector('#md').value.trim(),deadline:s.querySelector('#dl').value||null,note:s.querySelector('#nt').value.trim(),photos};
-      try{if(c)await db.update('cars',c.id,row);else{const n=await db.insert('cars',{...row,created_by:me.id});view.car=n.id}close();reload()}catch(err){console.error(err);toast('Не вдалося зберегти')}}})}
+      const save=async r=>{if(c)await db.update('cars',c.id,r);else{const n=await db.insert('cars',{...r,created_by:me.id});view.car=n.id}};
+      try{await save(row);close();reload()}catch(err){console.error(err);
+        if(/make|model/.test(errText(err))){try{const{make,model,...rest}=row;await save(rest);close();reload();toast('Збережено без марки й моделі: у базі ще немає цих полів (потрібна команда alter table)');return}catch(e2){err=e2}}
+        toast('Не вдалося зберегти: '+errText(err))}}})}
 
 function taskForm(kind,t){
   const k=KINDS.find(x=>x.id===kind);
@@ -358,7 +362,7 @@ function taskForm(kind,t){
     s.querySelector('#del')?.addEventListener('click',async()=>{close();await db.remove('tasks',t.id);reload()});
     s.querySelector('#tf').onsubmit=async e=>{e.preventDefault();const title=s.querySelector('#tt').value.trim(),worker_id=s.querySelector('#wsel').value||null;
       try{if(t)await db.update('tasks',t.id,{title,worker_id,status:st,updated_at:new Date().toISOString(),updated_by:me.id});
-        else await db.insert('tasks',{car_id:view.car,kind,title,worker_id,status:'todo'});close();reload()}catch(err){console.error(err);toast('Не вдалося зберегти')}}})}
+        else await db.insert('tasks',{car_id:view.car,kind,title,worker_id,status:'todo'});close();reload()}catch(err){console.error(err);toast('Не вдалося зберегти: '+errText(err))}}})}
 
 function tplForm(prefix){
   let picked=[];
@@ -374,12 +378,12 @@ function tplForm(prefix){
     s.querySelector('#addown').onclick=()=>{const i=s.querySelector('#own');const v=i.value.trim();if(!v)return;
       pc.insertAdjacentHTML('beforeend',`<button type="button" class="on" data-p="${esc(v)}">${esc(v)}</button>`);picked.push(v);i.value='';upd()};
     go.onclick=async()=>{const worker_id=s.querySelector('#wsel').value||null;
-      try{await db.insertMany('tasks',picked.map(p=>({car_id:view.car,kind:'paint',title:`${prefix} ${p.toLowerCase()}`,worker_id,status:'todo'})));close();reload()}catch(err){console.error(err);toast('Не вдалося створити')}}})}
+      try{await db.insertMany('tasks',picked.map(p=>({car_id:view.car,kind:'paint',title:`${prefix} ${p.toLowerCase()}`,worker_id,status:'todo'})));close();reload()}catch(err){console.error(err);toast('Не вдалося створити: '+errText(err))}}})}
 
 function quickColor(){
   sheet(`${hd('Підбір фарби')}<div class="hint">Створити задачу «Підбір фарби».</div>
    <label class="f" for="wsel">Колорист</label>${workerSelect('color')}<div class="acts"><button class="btn pri" id="go">Створити</button></div>`,(s,close)=>{
-    s.querySelector('#go').onclick=async()=>{try{await db.insert('tasks',{car_id:view.car,kind:'color',title:'Підбір фарби',worker_id:s.querySelector('#wsel').value||null,status:'todo'});close();reload()}catch(err){console.error(err);toast('Не вдалося створити')}}})}
+    s.querySelector('#go').onclick=async()=>{try{await db.insert('tasks',{car_id:view.car,kind:'color',title:'Підбір фарби',worker_id:s.querySelector('#wsel').value||null,status:'todo'});close();reload()}catch(err){console.error(err);toast('Не вдалося створити: '+errText(err))}}})}
 
 function settings(){
   const canN='Notification' in window;
@@ -419,7 +423,7 @@ app.addEventListener('click',async e=>{
     try{await db.update('tasks',id,{status:s,updated_at:new Date().toISOString(),updated_by:me.id});
       const c=D.cars.find(x=>x.id===t.car_id);
       await db.insert('events',{task_id:t.id,car_id:t.car_id,worker_id:me.id,worker_name:me.name,status:s,title:t.title,plate:c?.plate||''})}
-    catch(err){console.error(err);toast('Статус не збережено: перевірте інтернет');reload()}}
+    catch(err){console.error(err);toast('Статус не збережено: '+errText(err));reload()}}
 });
 
 /* ---------- старт ---------- */
