@@ -117,8 +117,8 @@ textarea.i{min-height:90px;resize:vertical}
 .sw.on{background:var(--ok)}.sw.on::after{left:25px}
 .hint{font-size:14px;color:var(--mute)}
 .back{border:0;background:none;padding:8px 0;color:var(--mute);font-weight:700;min-height:44px}
-.scanbar{display:flex;gap:8px;margin-bottom:12px}
-.scanbar .btn{flex:1;min-height:52px;font-size:17px}
+.fabs{position:fixed;left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:flex-end;z-index:4;pointer-events:none}
+.fabs .fab{position:static;pointer-events:auto}.fab.dk{background:var(--blk);color:#fff}
 .crop{width:100%;touch-action:none;border-radius:10px;background:#000;display:block;margin-top:10px}
 .prog{height:10px;border-radius:5px;background:var(--con);overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;background:var(--y);width:0}
 .wrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -265,8 +265,8 @@ const carName=c=>[c.make,c.model].filter(Boolean).join(' ');
 const byDeadline=(a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999');
 function bossCars(){
   const cars=[...D.cars].sort(byDeadline);
-  return`<div class="scanbar"><button class="btn dark" data-a="scan">Сканувати наряд</button></div>`+(cars.length?`<div class="list">${cars.map(c=>carCard(c,D.tasks.filter(t=>t.car_id===c.id))).join('')}</div>`
-   :`<div class="empty"><b>Авто ще немає</b>Натисніть «Нове авто» або «Сканувати наряд», щоб додати першу машину.</div>`)+`<button class="fab" data-a="newcar">+ Нове авто</button>`}
+  return(cars.length?`<div class="list">${cars.map(c=>carCard(c,D.tasks.filter(t=>t.car_id===c.id))).join('')}</div>`
+   :`<div class="empty"><b>Авто ще немає</b>Натисніть «Нове авто» або «Сканувати наряд», щоб додати першу машину.</div>`)+`<div class="fabs"><button class="fab dk" data-a="scan">Сканувати наряд</button><button class="fab" data-a="newcar">+ Авто</button></div>`}
 function workerCars(){
   const mine=D.tasks.filter(t=>t.worker_id===me.id);
   const cars=D.cars.filter(c=>mine.some(t=>t.car_id===c.id)).sort(byDeadline);
@@ -423,9 +423,9 @@ function pickPhoto(onDone,onCancel){const i=document.createElement('input');i.ty
 function rot90(src){const c=document.createElement('canvas');c.width=src.height;c.height=src.width;const x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(src,0,0);return c}
 function cropSheet(src,onDone,onCancel){
   loadTess().catch(()=>{});
-  sheet(`${hd('Фото наряду')}<div class="hint">1. Поверніть фото, щоб текст читався рівно.<br>2. Проведіть пальцем, щоб виділити стовпчик «Назва операції» з усіма рядками. Так розпізнається набагато точніше.</div>
+  sheet(`${hd('Фото наряду')}<div class="hint">Поверніть фото, щоб текст читався рівно, і натисніть «Розпізнати». Програма сама знайде стовпчик «Назва операції». Якщо на фото два наряди, можна виділити пальцем потрібний.</div>
    <canvas class="crop" id="cv"></canvas>
-   <div class="acts"><button class="btn" id="rot">Повернути ↻</button><button class="btn" id="all">Усе фото</button><button class="btn pri" id="go">Розпізнати</button></div>
+   <div class="acts"><button class="btn" id="rot">Повернути ↻</button><button class="btn" id="all" hidden>Скинути виділення</button><button class="btn pri" id="go">Розпізнати</button></div>
    <div id="st" class="hint" style="margin-top:10px"></div><div class="prog" id="pg" hidden><i></i></div>`,(s,close)=>{
     const cv=s.querySelector('#cv'),ctx=cv.getContext('2d');let img=src,sel=null,drag=null;
     const fit=()=>{const w=cv.clientWidth||320;const k=w/img.width;cv.width=w*devicePixelRatio;cv.height=img.height*k*devicePixelRatio;cv.style.height=img.height*k+'px';draw()};
@@ -436,17 +436,20 @@ function cropSheet(src,onDone,onCancel){
     const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*img.width,y:(e.clientY-r.top)/r.height*img.height}};
     cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag=pt(e);sel=null};
     cv.onpointermove=e=>{if(!drag)return;const p=pt(e);sel={x:Math.max(0,Math.min(drag.x,p.x)),y:Math.max(0,Math.min(drag.y,p.y)),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)};draw()};
-    cv.onpointerup=()=>{drag=null;if(sel&&(sel.w<20||sel.h<20))sel=null;draw()};
+    cv.onpointerup=()=>{drag=null;if(sel&&(sel.w<20||sel.h<20))sel=null;s.querySelector('#all').hidden=!sel;draw()};
     requestAnimationFrame(fit);
     s.querySelector('#rot').onclick=()=>{img=rot90(img);sel=null;fit()};
-    s.querySelector('#all').onclick=()=>{sel=null;draw()};
+    s.querySelector('#all').onclick=e=>{sel=null;e.currentTarget.hidden=true;draw()};
     s.querySelector('#go').onclick=async e=>{const b=e.currentTarget;b.disabled=true;const st=s.querySelector('#st'),pg=s.querySelector('#pg');pg.hidden=false;
       try{st.textContent='Завантаження модуля розпізнавання… (перший раз до хвилини)';
         const T=await loadTess();const r=sel||{x:0,y:0,w:img.width,h:img.height};
         const c=document.createElement('canvas');c.width=Math.round(r.w);c.height=Math.round(r.h);const x=c.getContext('2d');x.drawImage(img,r.x,r.y,r.w,r.h,0,0,c.width,c.height);boost(c);
-        const opts={logger:m=>{if(m.status==='recognizing text'){st.textContent='Читаю текст… '+Math.round(m.progress*100)+'%';pg.firstChild.style.width=m.progress*100+'%'}}};
+        const opts={logger:m=>{if(m.status==='recognizing text'){const p=(pass-1+m.progress)/2;st.textContent=(pass===1?'Шукаю таблицю… ':'Читаю роботи… ')+Math.round(p*100)+'%';pg.firstChild.style.width=p*100+'%'}}};let pass=1;
         ['workerPath','corePath','langPath'].forEach(k=>TESS[k]&&(opts[k]=TESS[k]));
-        const w=await T.createWorker('ukr',1,opts);const res=await w.recognize(c);await w.terminate();
+        const w=await T.createWorker('ukr',1,opts);let res=await w.recognize(c,{},{blocks:true,text:true});
+        const col=findColumn(res.data);
+        if(col){pass=2;const c2=document.createElement('canvas');c2.width=col.x1-col.x0;c2.height=col.y1-col.y0;c2.getContext('2d').drawImage(c,col.x0,col.y0,c2.width,c2.height,0,0,c2.width,c2.height);res=await w.recognize(c2)}
+        await w.terminate();
         const works=parseOrder(res.data.text);
         if(!works.length&&!onDone){st.textContent='Не знайшов жодної роботи. Спробуйте повернути фото або виділити стовпчик з назвами.';b.disabled=false;pg.hidden=true;return}
         close();(onDone||reviewSheet)(works)}
@@ -455,59 +458,75 @@ function boost(c){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.heig
   for(let i=0;i<a.length;i+=4){const v=(a[i]*.3+a[i+1]*.59+a[i+2]*.11)|0;a[i]=v;h[v]++}
   const n=a.length/4,cut=n*.02;let lo=0,hi=255,acc=0;while(lo<255&&(acc+=h[lo])<cut)lo++;acc=0;while(hi>0&&(acc+=h[hi])<cut)hi--;const k=255/Math.max(1,hi-lo);
   for(let i=0;i<a.length;i+=4){const v=Math.max(0,Math.min(255,(a[i]-lo)*k));a[i]=a[i+1]=a[i+2]=v}x.putImageData(d,0,0)}
+function findColumn(data){
+  const lines=[];for(const b of data.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])lines.push(l);
+  const nl=lines.filter(l=>l.words.some(w=>/орм/i.test(w.text)));if(nl.length<3)return null;
+  const rs=nl.map(l=>l.words.find(w=>/орм/i.test(w.text)).bbox.x0).sort((a,b)=>a-b);const R=rs[rs.length>>1];
+  const bins=new Map();
+  for(const l of nl){const w=l.words.find(w=>w.bbox.x0<R-40&&!/\d/.test(w.text)&&(w.text.match(/[А-ЯҐЄІЇа-яґєії]/g)||[]).length>=3);if(w){const k=Math.round(w.bbox.x0/25);bins.set(k,(bins.get(k)||0)+1)}}
+  let best=null,bc=0;for(const[k,c]of bins){const v=c+(bins.get(k-1)||0)+(bins.get(k+1)||0);if(v>bc||v===bc&&k<best){bc=v;best=k}}
+  if(best==null||bc<2)return null;
+  const xs=[];for(const l of nl)for(const w of l.words)if(Math.abs(w.bbox.x0/25-best)<=1.5)xs.push(w.bbox.x0);xs.sort((a,b)=>a-b);const L=xs[xs.length>>1];
+  const stop=lines.find(l=>/запасних|запчаст|разом/i.test(l.text)&&l.bbox.y0>Math.min(...nl.map(x=>x.bbox.y0)));
+  const H=lines.length?Math.max(...lines.map(l=>l.bbox.y1)):0;
+  if(R-L<100)return null;
+  return{x0:Math.max(0,L-30),x1:R-25,y0:0,y1:stop?stop.bbox.y0:H+5}}
 const KIND_RX=[['color',/бір фарб|підбір|колер/i],['paint',/фарб|підг|лакув|поліру/i],['rih',/ремонт|рихт|витяг|звар|вм.ят|перепаков/i],['asm',/замін|знятт|встанов|розіб|зібр|розбор|збор|установ|викач|закач|регул|демонт|монтаж/i]];
 function kindOf(t){for(const[k,r]of KIND_RX)if(r.test(t))return k;return null}
 function cleanLine(l){
   l=l.replace(/\s\S{0,3}орм\s?[\/'’ліюод].*$/i,'');
+  {const up=(l.match(/[А-ЯҐЄІЇ]/g)||[]).length,lo=(l.match(/[а-яґєії]/g)||[]).length;if(up>8&&up>lo*2)l=l.toLowerCase()}
   l=l.replace(/[|\[\]{}]/g,' ').replace(/\s+/g,' ').trim();
   let w=l.split(' ');
   const junk=t=>/\d/.test(t)&&!/^"?\d"?$/.test(t)||/^[^А-Яа-яІіЇїЄєҐґA-Za-z"«»()]+$/.test(t)||(/[а-яіїєґ][А-ЯІЇЄҐ]/.test(t))||/^[А-ЯІЇЄҐ]{2,}$/.test(t)&&!/^(ПП|ЛП|ПЛ|ЗЛ|ЗП|ЛЗ|ПЗ)$/.test(t)||(t.length<=2&&!/^(до|та|і|й|з|на|в|у|ПП|ЛП|ЗЛ|ЗП|-)$/.test(t));
+  {let c=-1;for(let i=0;i<Math.min(w.length-2,6);i++)if(/\d/.test(w[i]))c=i;if(c>=0)w=w.slice(c+1)}
   while(w.length&&junk(w[0]))w.shift();
   while(w.length&&junk(w[w.length-1]))w.pop();
   const END=/^(замін[аи]|фарбуван[а-яіїєґ]*|фарб\.?|ремонт[а-яіїєґ]*|\(?ремонт\)?|зібр[а-яіїєґ]*|зібр\.?|встановлен[а-яіїєґ]*\)?|закач[а-яіїєґ]*|\(фарбування\)|фарбування\))[.,]?$/i;
-  for(let i=w.length-2;i>=0&&i>=w.length-4;i--){if(END.test(w[i])&&w.slice(i+1).every(t=>t.length<=7)){w=w.slice(0,i+1);break}}
+  for(let i=w.length-2;i>=0&&i>=w.length-4;i--){if((END.test(w[i])&&w.slice(i+1).every(t=>t.length<=7))||(kindOf(w[i])&&w.slice(i+1).every(t=>t.length<=4))){w=w.slice(0,i+1);break}}
   l=w.join(' ').replace(/^[-–—.,:;'"!\s]+/,'').replace(/[-–—,:;'!\s]+$/,'');
   return l?l[0].toUpperCase()+l.slice(1):''}
 function parseOrder(text){
   const out=[];
   for(const raw of text.split('\n')){if(/запасних|запчаст|матеріалів, які|^\W*разом\b/i.test(raw))break;const t=cleanLine(raw);if(t.length<4)continue;if(/назва операц|код операц|перелік робіт|результат|діагност|рекоменд/i.test(t))continue;
     const letters=(t.match(/[А-Яа-яІіЇїЄєҐґ]/g)||[]).length;if(letters<4)continue;
-    const k=kindOf(t);out.push({title:t,kind:k||'asm',on:!!k})}
+    const k=kindOf(t);if(k)out.push({title:t,kind:k,on:true})}
   return out}
 function reviewSheet(works,keep){
-  const hasPaint=()=>works.some(w=>w.on&&w.kind==='paint')&&!works.some(w=>w.on&&w.kind==='color');
-  const kindOpts=sel=>KINDS.map(k=>`<option value="${k.id}" ${k.id===sel?'selected':''}>${esc(k.name)}</option>`).join('');
+    const kindOpts=sel=>KINDS.map(k=>`<option value="${k.id}" ${k.id===sel?'selected':''}>${esc(k.name)}</option>`).join('');
   const wsOpts=kind=>{const k=KINDS.find(x=>x.id===kind);const ws=D.workers.filter(w=>w.role!==BOSS).sort((a,b)=>(b.role===k.role)-(a.role===k.role));
     return`<option value="">— не призначено —</option>`+ws.map(w=>`<option value="${esc(w.id)}">${esc(w.name)} (${esc(w.role)})</option>`).join('')};
-  sheet(`${hd('Перевірте наряд')}<div class="hint">Знайдено рядків: ${works.length}. Зніміть галочку з зайвих рядків, виправте назви чи розділ, якщо треба.</div>
+  sheet(`${hd('Перевірте наряд')}<div class="hint">Знайдено робіт: ${works.length}. Зніміть галочку із зайвих, виправте назву чи розділ, якщо треба.</div>
    <label class="f" for="pl">Номер машини</label><input class="i" id="pl" required autocapitalize="characters" placeholder="АА1234ВВ" style="text-transform:uppercase;font-weight:700">
    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px"><div><label class="f" for="mk">Марка</label><input class="i" id="mk" list="mks2"></div><div><label class="f" for="md">Модель</label><input class="i" id="md"></div></div>
    <datalist id="mks2">${MAKES.map(m=>`<option value="${m}">`).join('')}</datalist>
    <label class="f" for="dl">Виконати до</label><input class="i" id="dl" type="date">
-   <div class="kh">Виконавці</div><div class="hint">Для кожного розділу один майстер на всі його роботи. Потім можна змінити окремо.</div>
-   ${KINDS.map(k=>`<label class="f" for="w-${k.id}">${esc(k.name)}</label><select class="i" id="w-${k.id}">${wsOpts(k.id)}</select>`).join('')}
+   <div class="kh">Виконавці</div><div class="hint">Один майстер на всі роботи розділу. Потім можна змінити окремо.</div>
+   <div id="wsb"></div>
    <div class="kh">Роботи</div><div id="wl"></div>
+   <button type="button" class="btn" id="addrow" style="width:100%;margin-top:12px">+ Додати рядок вручну</button>
    <button type="button" class="btn" id="more" style="width:100%;margin-top:12px">+ Ще сторінка наряду</button>
-   <label class="row2" style="border:0"><span><b>Додати «Підбір фарби»</b><span class="hint" style="display:block">Колористу, якщо є фарбування</span></span><input type="checkbox" id="pf" style="width:24px;height:24px"></label>
    <div class="acts"><button class="btn pri" id="go">Створити авто і задачі</button></div>`,(s,close)=>{
-    const wl=s.querySelector('#wl'),go=s.querySelector('#go'),pf=s.querySelector('#pf');
+    const wl=s.querySelector('#wl'),go=s.querySelector('#go'),wsb=s.querySelector('#wsb');
     if(keep)for(const k in keep)s.querySelector('#'+k).value=keep[k];
-    const cnt=()=>{const n=works.filter(w=>w.on&&w.title.trim()).length+(pf.checked?1:0);go.textContent=`Створити авто і ${n} ${n===1?'задачу':n%10>=2&&n%10<=4&&(n%100<10||n%100>20)?'задачі':'задач'}`;go.disabled=!n};
+    const cnt=()=>{const n=works.filter(w=>w.on&&w.title.trim()).length;go.textContent=`Створити авто і ${n} ${n%10===1&&n%100!==11?'задачу':n%10>=2&&n%10<=4&&(n%100<10||n%100>20)?'задачі':'задач'}`;go.disabled=!n};
     wl.innerHTML=works.map((w,i)=>`<div class="wrow ${w.on?'':'off'}" data-i="${i}"><input type="checkbox" ${w.on?'checked':''} aria-label="Брати рядок"><input class="i" value="${esc(w.title)}" aria-label="Назва роботи"><select class="i" aria-label="Розділ">${kindOpts(w.kind)}</select></div>`).join('');
-    pf.checked=hasPaint();
     wl.addEventListener('input',e=>{const r=e.target.closest('.wrow');if(!r)return;const w=works[+r.dataset.i];
-      if(e.target.type==='checkbox'){w.on=e.target.checked;r.classList.toggle('off',!w.on)}else if(e.target.tagName==='SELECT')w.kind=e.target.value;else w.title=e.target.value;cnt()});
-    pf.onchange=cnt;cnt();
+      if(e.target.type==='checkbox'){w.on=e.target.checked;r.classList.toggle('off',!w.on);drawW()}else if(e.target.tagName==='SELECT'){w.kind=e.target.value;drawW()}else w.title=e.target.value;cnt()});
+    const drawW=()=>{const used=new Set(works.filter(w=>w.on).map(w=>w.kind));const prev=Object.fromEntries([...wsb.querySelectorAll('select')].map(x=>[x.id,x.value]));
+      wsb.innerHTML=KINDS.filter(k=>used.has(k.id)).map(k=>`<label class="f" for="w-${k.id}">${esc(k.name)}</label><select class="i" id="w-${k.id}">${wsOpts(k.id)}</select>`).join('')||'<div class="hint">Немає вибраних робіт.</div>';
+      wsb.querySelectorAll('select').forEach(x=>{if(prev[x.id])x.value=prev[x.id]})};
+    drawW();cnt();
+    s.querySelector('#addrow').onclick=()=>{const i=works.length;works.push({title:'',kind:'asm',on:true});wl.insertAdjacentHTML('beforeend',`<div class="wrow" data-i="${i}"><input type="checkbox" checked aria-label="Брати рядок"><input class="i" placeholder="Назва роботи" aria-label="Назва роботи"><select class="i" aria-label="Розділ">${kindOpts('asm')}</select></div>`);wl.lastElementChild.querySelector('.i').focus();drawW();cnt()};
     s.querySelector('#more').onclick=()=>{const keep={pl:s.querySelector('#pl').value,mk:s.querySelector('#mk').value,md:s.querySelector('#md').value,dl:s.querySelector('#dl').value};
       close();pickPhoto(more=>{reviewSheet(works.concat(more),keep)},()=>reviewSheet(works,keep))};
     go.onclick=async()=>{const plate=s.querySelector('#pl').value.trim().toUpperCase();if(!plate){toast('Вкажіть номер машини');s.querySelector('#pl').focus();return}
       go.disabled=true;
-      const wk=Object.fromEntries(KINDS.map(k=>[k.id,s.querySelector('#w-'+k.id).value||null]));
+      const wk=Object.fromEntries(KINDS.map(k=>[k.id,s.querySelector('#w-'+k.id)?.value||null]));
       const base={plate,deadline:s.querySelector('#dl').value||null,note:'',photos:[],created_by:me.id};
       const mm={make:s.querySelector('#mk').value.trim(),model:s.querySelector('#md').value.trim()};
       try{let car;try{car=await db.insert('cars',{...base,...mm})}catch(e){if(!/make|model/.test(errText(e)))throw e;car=await db.insert('cars',base)}
         const rows=works.filter(w=>w.on&&w.title.trim()).map(w=>({car_id:car.id,kind:w.kind,title:w.title.trim(),worker_id:wk[w.kind],status:'todo'}));
-        if(pf.checked)rows.push({car_id:car.id,kind:'color',title:'Підбір фарби',worker_id:wk.color,status:'todo'});
         if(rows.length)await db.insertMany('tasks',rows);
         close();view.car=car.id;await reload();toast(`Створено задач: ${rows.length}`)}
       catch(err){console.error(err);toast('Не вдалося створити: '+errText(err));go.disabled=false}}})}
