@@ -117,6 +117,17 @@ textarea.i{min-height:90px;resize:vertical}
 .sw.on{background:var(--ok)}.sw.on::after{left:25px}
 .hint{font-size:14px;color:var(--mute)}
 .back{border:0;background:none;padding:8px 0;color:var(--mute);font-weight:700;min-height:44px}
+.scanbar{display:flex;gap:8px;margin-bottom:12px}
+.scanbar .btn{flex:1;min-height:52px;font-size:17px}
+.crop{width:100%;touch-action:none;border-radius:10px;background:#000;display:block;margin-top:10px}
+.prog{height:10px;border-radius:5px;background:var(--con);overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;background:var(--y);width:0}
+.wrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.wrow input[type=checkbox]{width:24px;height:24px}
+.wrow .i{min-height:42px}
+.wrow select.i{grid-column:2}
+.wrow.off .i{opacity:.45}
+.kh{margin:18px 0 4px;font-weight:800}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(prefers-reduced-motion:reduce){.sw::after{transition:none}}
 </style>
 <script src="config.js"></script>
@@ -254,8 +265,8 @@ const carName=c=>[c.make,c.model].filter(Boolean).join(' ');
 const byDeadline=(a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999');
 function bossCars(){
   const cars=[...D.cars].sort(byDeadline);
-  return(cars.length?`<div class="list">${cars.map(c=>carCard(c,D.tasks.filter(t=>t.car_id===c.id))).join('')}</div>`
-   :`<div class="empty"><b>Авто ще немає</b>Натисніть «Нове авто», щоб додати першу машину.</div>`)+`<button class="fab" data-a="newcar">+ Нове авто</button>`}
+  return`<div class="scanbar"><button class="btn dark" data-a="scan">Сканувати наряд</button></div>`+(cars.length?`<div class="list">${cars.map(c=>carCard(c,D.tasks.filter(t=>t.car_id===c.id))).join('')}</div>`
+   :`<div class="empty"><b>Авто ще немає</b>Натисніть «Нове авто» або «Сканувати наряд», щоб додати першу машину.</div>`)+`<button class="fab" data-a="newcar">+ Нове авто</button>`}
 function workerCars(){
   const mine=D.tasks.filter(t=>t.worker_id===me.id);
   const cars=D.cars.filter(c=>mine.some(t=>t.car_id===c.id)).sort(byDeadline);
@@ -312,9 +323,9 @@ function touch(){if(me)db.update('workers',me.id,{last_seen:new Date().toISOStri
 async function askNotif(){if('Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission()}catch{}}}
 
 /* ---------- аркуші (форми) ---------- */
-function sheet(html,onMount){
+function sheet(html,onMount,onDismiss){
   const o=document.createElement('div');o.className='overlay';o.innerHTML=`<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
-  o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]'))o.remove()});
+  o.addEventListener('click',e=>{if(e.target===o||e.target.closest('[data-close]')){o.remove();onDismiss&&onDismiss()}});
   document.body.append(o);onMount&&onMount(o.firstElementChild,()=>o.remove());}
 const hd=t=>`<div class="hd"><h3>${t}</h3><button class="x" data-close aria-label="Закрити">×</button></div>`;
 function ask(text,yes,cb){sheet(`${hd('Підтвердіть')}<p>${esc(text)}</p><div class="acts"><button class="btn" data-close>Скасувати</button><button class="btn dark" id="ok">${esc(yes)}</button></div>`,(s,close)=>s.querySelector('#ok').onclick=()=>{close();cb()})}
@@ -403,6 +414,104 @@ function serverForm(){
     s.querySelector('#demo').onclick=()=>{LS.set('zad-server',{SUPABASE_URL:'',SUPABASE_KEY:''});LS.set('zad-me',null);location.reload()};
     s.querySelector('#ok').onclick=()=>{LS.set('zad-server',{SUPABASE_URL:s.querySelector('#su').value.trim(),SUPABASE_KEY:s.querySelector('#sk').value.trim()});LS.set('zad-me',null);location.reload()}})}
 
+
+/* ---------- сканування наряду (розпізнавання на телефоні) ---------- */
+const TESS=Object.assign({script:'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js'},window.ZAD_TESS||{});
+let tessP;function loadTess(){return tessP||(tessP=new Promise((ok,no)=>{if(window.Tesseract)return ok(window.Tesseract);const sc=document.createElement('script');sc.src=TESS.script;sc.onload=()=>ok(window.Tesseract);sc.onerror=()=>{tessP=null;no(new Error('Не вдалося завантажити модуль розпізнавання. Потрібен інтернет.'))};document.head.append(sc)}))}
+function pickPhoto(onDone,onCancel){const i=document.createElement('input');i.type='file';i.accept='image/*';i.oncancel=()=>onCancel&&onCancel();i.onchange=async()=>{const f=i.files[0];if(!f)return onCancel&&onCancel();
+  try{const bm=await createImageBitmap(f);const k=Math.min(1,4000/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);cropSheet(c,onDone,onCancel)}catch(e){toast('Не вдалося відкрити фото');onCancel&&onCancel()}};i.click()}
+function rot90(src){const c=document.createElement('canvas');c.width=src.height;c.height=src.width;const x=c.getContext('2d');x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(src,0,0);return c}
+function cropSheet(src,onDone,onCancel){
+  loadTess().catch(()=>{});
+  sheet(`${hd('Фото наряду')}<div class="hint">1. Поверніть фото, щоб текст читався рівно.<br>2. Проведіть пальцем, щоб виділити стовпчик «Назва операції» з усіма рядками. Так розпізнається набагато точніше.</div>
+   <canvas class="crop" id="cv"></canvas>
+   <div class="acts"><button class="btn" id="rot">Повернути ↻</button><button class="btn" id="all">Усе фото</button><button class="btn pri" id="go">Розпізнати</button></div>
+   <div id="st" class="hint" style="margin-top:10px"></div><div class="prog" id="pg" hidden><i></i></div>`,(s,close)=>{
+    const cv=s.querySelector('#cv'),ctx=cv.getContext('2d');let img=src,sel=null,drag=null;
+    const fit=()=>{const w=cv.clientWidth||320;const k=w/img.width;cv.width=w*devicePixelRatio;cv.height=img.height*k*devicePixelRatio;cv.style.height=img.height*k+'px';draw()};
+    const sc=()=>cv.width/img.width;
+    function draw(){ctx.drawImage(img,0,0,cv.width,cv.height);if(!sel)return;const k=sc();ctx.fillStyle='rgba(0,0,0,.55)';
+      const[x,y,w,h]=[sel.x*k,sel.y*k,sel.w*k,sel.h*k];ctx.fillRect(0,0,cv.width,y);ctx.fillRect(0,y+h,cv.width,cv.height-y-h);ctx.fillRect(0,y,x,h);ctx.fillRect(x+w,y,cv.width-x-w,h);
+      ctx.strokeStyle='#ffe600';ctx.lineWidth=3*devicePixelRatio;ctx.strokeRect(x,y,w,h)}
+    const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*img.width,y:(e.clientY-r.top)/r.height*img.height}};
+    cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag=pt(e);sel=null};
+    cv.onpointermove=e=>{if(!drag)return;const p=pt(e);sel={x:Math.max(0,Math.min(drag.x,p.x)),y:Math.max(0,Math.min(drag.y,p.y)),w:Math.abs(p.x-drag.x),h:Math.abs(p.y-drag.y)};draw()};
+    cv.onpointerup=()=>{drag=null;if(sel&&(sel.w<20||sel.h<20))sel=null;draw()};
+    requestAnimationFrame(fit);
+    s.querySelector('#rot').onclick=()=>{img=rot90(img);sel=null;fit()};
+    s.querySelector('#all').onclick=()=>{sel=null;draw()};
+    s.querySelector('#go').onclick=async e=>{const b=e.currentTarget;b.disabled=true;const st=s.querySelector('#st'),pg=s.querySelector('#pg');pg.hidden=false;
+      try{st.textContent='Завантаження модуля розпізнавання… (перший раз до хвилини)';
+        const T=await loadTess();const r=sel||{x:0,y:0,w:img.width,h:img.height};
+        const c=document.createElement('canvas');c.width=Math.round(r.w);c.height=Math.round(r.h);const x=c.getContext('2d');x.drawImage(img,r.x,r.y,r.w,r.h,0,0,c.width,c.height);boost(c);
+        const opts={logger:m=>{if(m.status==='recognizing text'){st.textContent='Читаю текст… '+Math.round(m.progress*100)+'%';pg.firstChild.style.width=m.progress*100+'%'}}};
+        ['workerPath','corePath','langPath'].forEach(k=>TESS[k]&&(opts[k]=TESS[k]));
+        const w=await T.createWorker('ukr',1,opts);const res=await w.recognize(c);await w.terminate();
+        const works=parseOrder(res.data.text);
+        if(!works.length&&!onDone){st.textContent='Не знайшов жодної роботи. Спробуйте повернути фото або виділити стовпчик з назвами.';b.disabled=false;pg.hidden=true;return}
+        close();(onDone||reviewSheet)(works)}
+      catch(err){console.error(err);st.textContent=errText(err);b.disabled=false;pg.hidden=true}}},onCancel)}
+function boost(c){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),a=d.data,h=new Uint32Array(256);
+  for(let i=0;i<a.length;i+=4){const v=(a[i]*.3+a[i+1]*.59+a[i+2]*.11)|0;a[i]=v;h[v]++}
+  const n=a.length/4,cut=n*.02;let lo=0,hi=255,acc=0;while(lo<255&&(acc+=h[lo])<cut)lo++;acc=0;while(hi>0&&(acc+=h[hi])<cut)hi--;const k=255/Math.max(1,hi-lo);
+  for(let i=0;i<a.length;i+=4){const v=Math.max(0,Math.min(255,(a[i]-lo)*k));a[i]=a[i+1]=a[i+2]=v}x.putImageData(d,0,0)}
+const KIND_RX=[['color',/бір фарб|підбір|колер/i],['paint',/фарб|підг|лакув|поліру/i],['rih',/ремонт|рихт|витяг|звар|вм.ят|перепаков/i],['asm',/замін|знятт|встанов|розіб|зібр|розбор|збор|установ|викач|закач|регул|демонт|монтаж/i]];
+function kindOf(t){for(const[k,r]of KIND_RX)if(r.test(t))return k;return null}
+function cleanLine(l){
+  l=l.replace(/\s\S{0,3}орм\s?[\/'’ліюод].*$/i,'');
+  l=l.replace(/[|\[\]{}]/g,' ').replace(/\s+/g,' ').trim();
+  let w=l.split(' ');
+  const junk=t=>/\d/.test(t)&&!/^"?\d"?$/.test(t)||/^[^А-Яа-яІіЇїЄєҐґA-Za-z"«»()]+$/.test(t)||(/[а-яіїєґ][А-ЯІЇЄҐ]/.test(t))||/^[А-ЯІЇЄҐ]{2,}$/.test(t)&&!/^(ПП|ЛП|ПЛ|ЗЛ|ЗП|ЛЗ|ПЗ)$/.test(t)||(t.length<=2&&!/^(до|та|і|й|з|на|в|у|ПП|ЛП|ЗЛ|ЗП|-)$/.test(t));
+  while(w.length&&junk(w[0]))w.shift();
+  while(w.length&&junk(w[w.length-1]))w.pop();
+  const END=/^(замін[аи]|фарбуван[а-яіїєґ]*|фарб\.?|ремонт[а-яіїєґ]*|\(?ремонт\)?|зібр[а-яіїєґ]*|зібр\.?|встановлен[а-яіїєґ]*\)?|закач[а-яіїєґ]*|\(фарбування\)|фарбування\))[.,]?$/i;
+  for(let i=w.length-2;i>=0&&i>=w.length-4;i--){if(END.test(w[i])&&w.slice(i+1).every(t=>t.length<=7)){w=w.slice(0,i+1);break}}
+  l=w.join(' ').replace(/^[-–—.,:;'"!\s]+/,'').replace(/[-–—,:;'!\s]+$/,'');
+  return l?l[0].toUpperCase()+l.slice(1):''}
+function parseOrder(text){
+  const out=[];
+  for(const raw of text.split('\n')){if(/запасних|запчаст|матеріалів, які|^\W*разом\b/i.test(raw))break;const t=cleanLine(raw);if(t.length<4)continue;if(/назва операц|код операц|перелік робіт|результат|діагност|рекоменд/i.test(t))continue;
+    const letters=(t.match(/[А-Яа-яІіЇїЄєҐґ]/g)||[]).length;if(letters<4)continue;
+    const k=kindOf(t);out.push({title:t,kind:k||'asm',on:!!k})}
+  return out}
+function reviewSheet(works,keep){
+  const hasPaint=()=>works.some(w=>w.on&&w.kind==='paint')&&!works.some(w=>w.on&&w.kind==='color');
+  const kindOpts=sel=>KINDS.map(k=>`<option value="${k.id}" ${k.id===sel?'selected':''}>${esc(k.name)}</option>`).join('');
+  const wsOpts=kind=>{const k=KINDS.find(x=>x.id===kind);const ws=D.workers.filter(w=>w.role!==BOSS).sort((a,b)=>(b.role===k.role)-(a.role===k.role));
+    return`<option value="">— не призначено —</option>`+ws.map(w=>`<option value="${esc(w.id)}">${esc(w.name)} (${esc(w.role)})</option>`).join('')};
+  sheet(`${hd('Перевірте наряд')}<div class="hint">Знайдено рядків: ${works.length}. Зніміть галочку з зайвих рядків, виправте назви чи розділ, якщо треба.</div>
+   <label class="f" for="pl">Номер машини</label><input class="i" id="pl" required autocapitalize="characters" placeholder="АА1234ВВ" style="text-transform:uppercase;font-weight:700">
+   <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px"><div><label class="f" for="mk">Марка</label><input class="i" id="mk" list="mks2"></div><div><label class="f" for="md">Модель</label><input class="i" id="md"></div></div>
+   <datalist id="mks2">${MAKES.map(m=>`<option value="${m}">`).join('')}</datalist>
+   <label class="f" for="dl">Виконати до</label><input class="i" id="dl" type="date">
+   <div class="kh">Виконавці</div><div class="hint">Для кожного розділу один майстер на всі його роботи. Потім можна змінити окремо.</div>
+   ${KINDS.map(k=>`<label class="f" for="w-${k.id}">${esc(k.name)}</label><select class="i" id="w-${k.id}">${wsOpts(k.id)}</select>`).join('')}
+   <div class="kh">Роботи</div><div id="wl"></div>
+   <button type="button" class="btn" id="more" style="width:100%;margin-top:12px">+ Ще сторінка наряду</button>
+   <label class="row2" style="border:0"><span><b>Додати «Підбір фарби»</b><span class="hint" style="display:block">Колористу, якщо є фарбування</span></span><input type="checkbox" id="pf" style="width:24px;height:24px"></label>
+   <div class="acts"><button class="btn pri" id="go">Створити авто і задачі</button></div>`,(s,close)=>{
+    const wl=s.querySelector('#wl'),go=s.querySelector('#go'),pf=s.querySelector('#pf');
+    if(keep)for(const k in keep)s.querySelector('#'+k).value=keep[k];
+    const cnt=()=>{const n=works.filter(w=>w.on&&w.title.trim()).length+(pf.checked?1:0);go.textContent=`Створити авто і ${n} ${n===1?'задачу':n%10>=2&&n%10<=4&&(n%100<10||n%100>20)?'задачі':'задач'}`;go.disabled=!n};
+    wl.innerHTML=works.map((w,i)=>`<div class="wrow ${w.on?'':'off'}" data-i="${i}"><input type="checkbox" ${w.on?'checked':''} aria-label="Брати рядок"><input class="i" value="${esc(w.title)}" aria-label="Назва роботи"><select class="i" aria-label="Розділ">${kindOpts(w.kind)}</select></div>`).join('');
+    pf.checked=hasPaint();
+    wl.addEventListener('input',e=>{const r=e.target.closest('.wrow');if(!r)return;const w=works[+r.dataset.i];
+      if(e.target.type==='checkbox'){w.on=e.target.checked;r.classList.toggle('off',!w.on)}else if(e.target.tagName==='SELECT')w.kind=e.target.value;else w.title=e.target.value;cnt()});
+    pf.onchange=cnt;cnt();
+    s.querySelector('#more').onclick=()=>{const keep={pl:s.querySelector('#pl').value,mk:s.querySelector('#mk').value,md:s.querySelector('#md').value,dl:s.querySelector('#dl').value};
+      close();pickPhoto(more=>{reviewSheet(works.concat(more),keep)},()=>reviewSheet(works,keep))};
+    go.onclick=async()=>{const plate=s.querySelector('#pl').value.trim().toUpperCase();if(!plate){toast('Вкажіть номер машини');s.querySelector('#pl').focus();return}
+      go.disabled=true;
+      const wk=Object.fromEntries(KINDS.map(k=>[k.id,s.querySelector('#w-'+k.id).value||null]));
+      const base={plate,deadline:s.querySelector('#dl').value||null,note:'',photos:[],created_by:me.id};
+      const mm={make:s.querySelector('#mk').value.trim(),model:s.querySelector('#md').value.trim()};
+      try{let car;try{car=await db.insert('cars',{...base,...mm})}catch(e){if(!/make|model/.test(errText(e)))throw e;car=await db.insert('cars',base)}
+        const rows=works.filter(w=>w.on&&w.title.trim()).map(w=>({car_id:car.id,kind:w.kind,title:w.title.trim(),worker_id:wk[w.kind],status:'todo'}));
+        if(pf.checked)rows.push({car_id:car.id,kind:'color',title:'Підбір фарби',worker_id:wk.color,status:'todo'});
+        if(rows.length)await db.insertMany('tasks',rows);
+        close();view.car=car.id;await reload();toast(`Створено задач: ${rows.length}`)}
+      catch(err){console.error(err);toast('Не вдалося створити: '+errText(err));go.disabled=false}}})}
+
 /* ---------- дії ---------- */
 app.addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id;
@@ -410,6 +519,7 @@ app.addEventListener('click',async e=>{
   else if(a==='back'){view.car=null;render()}
   else if(a==='open'){if(!D.cars.find(c=>c.id===id)){toast('Цього авто вже немає');return}view.car=id;render();scrollTo(0,0)}
   else if(a==='newcar')carForm(null);
+  else if(a==='scan')pickPhoto();
   else if(a==='editcar')carForm(D.cars.find(c=>c.id===view.car));
   else if(a==='addtask')taskForm(b.dataset.k);
   else if(a==='edittask'){const t=D.tasks.find(x=>x.id===id);taskForm(t.kind,t)}
